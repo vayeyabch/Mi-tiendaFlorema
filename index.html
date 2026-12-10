@@ -126,10 +126,10 @@ function draw(it){
   x.drawImage(it.img,0,0,w,h);
   const price=$('price').value.trim();
   const lines=[];
-  if(price)lines.push({t:/^\d[\d.,\s]*$/.test(price)?'₡'+price:price,s:.12});
+  if(price)lines.push({t:/^\d[\d.,\s]*$/.test(price)?'₡'+price:price,s:.07});
   const list=SIZES.filter(s=>chosen.has(s)),other=$('other').value.trim();
   if(other)list.push(other);
-  if(list.length)lines.push({t:list.join()==='Única'?'Talla única':'Tallas: '+list.join(', '),s:.065});
+  if(list.length)lines.push({t:list.join()==='Única'?'Talla única':'Tallas: '+list.join(', '),s:.042});
   if(!lines.length)return;
   const u=Math.min(w,h),pad=u*.03;
   const bh=lines.reduce((a,l)=>a+l.s*u*1.25,pad*2);
@@ -230,7 +230,7 @@ async function save(filename,data){
   if(!d){
     if(window.claude){say('Aquí no se puede guardar. Abra la app en el navegador.');return false}
     const a=el('a','',document.body);a.href=URL.createObjectURL(data);a.download=filename;a.click();a.remove();
-    await new Promise(r=>setTimeout(r,400));return true;
+    await new Promise(r=>setTimeout(r,800));return true;
   }
   for(let t=0;t<5;t++){
     try{await d.save({filename,data});say('✅ Listo, guardado.');return true}
@@ -293,14 +293,9 @@ $('files').onchange=async e=>{
   render();say(bad?`${bad} foto(s) no se pudieron abrir.`:'');
 };
 
-// Primero intenta el menú del teléfono (todas de una vez); si no, descarga
+// Descarga las fotos directamente, una tras otra
 async function saveMany(blobs,name){
   const files=blobs.map((b,i)=>new File([b],`${name}-${i+1}.jpg`,{type:'image/jpeg'}));
-  try{
-    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files})){
-      await navigator.share({files});say('');return;
-    }
-  }catch(e){if(e.name==='AbortError')return}
   for(const f of files)if(!await save(f.name,f))return;
   say('✅ Fotos guardadas.');
 }
