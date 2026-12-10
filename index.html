@@ -70,6 +70,10 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 <section>
 <label>1. ¿Qué está editando?</label>
 <div class="sizes" id="types"></div>
+<div id="custombox" hidden>
+<label for="custom">Escriba qué es</label>
+<input type="text" id="custom" placeholder="Ej: Shorts de dama">
+</div>
 <div id="rest" hidden>
 <label for="price">2. Precio</label>
 <input type="text" id="price" inputmode="numeric" placeholder="Ej: 8500">
@@ -101,6 +105,7 @@ const TYPES={
   'Camisetas de mujer':['XS','S','M','L','XL','XXL','Única'],
   'Camisetas de hombre':['XS','S','M','L','XL','XXL','Única'],
   'Brasieres':['32','34','36','38','40'].flatMap(n=>['A','B','C','D'].map(c=>n+c)),
+  'Otra cosa':[],
   'Pantalones de mujer':[],
   'Pantalones y pantalonetas de hombre':['28','30','32','34','36','38','40','42'],
   'Zapatos':['35','36','37','38','39','40','41']
@@ -264,7 +269,10 @@ $('crop').onclick=()=>{
 };
 $('price').oninput=redraw;
 function showSizes(type){
-  SIZES=TYPES[type];current=type;chosen.clear();$('other').value='';$('sizes').textContent='';
+  SIZES=TYPES[type];current=type;chosen.clear();
+  const custom=type==='Otra cosa';
+  $('custombox').hidden=!custom;
+  if(custom)current=$('custom').value.trim();$('other').value='';$('sizes').textContent='';
   $('rest').hidden=$('pickbtn').hidden=false;
   const write=!SIZES.length;
   $('sizelabel').hidden=write;
@@ -279,6 +287,7 @@ function showSizes(type){
 }
 Object.keys(TYPES).forEach(t=>el('button',t,$('types')).onclick=()=>showSizes(t));
 $('other').oninput=redraw;
+$('custom').oninput=()=>{current=$('custom').value.trim();autoName()};
 
 $('files').onchange=async e=>{
   const files=[...e.target.files];if(!files.length)return;
