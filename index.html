@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fotos de mi tienda</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Editor sencillo para poner precio y talla a varias fotos de productos a la vez. Se eligen fotos, se escriben los datos y se guardan. Letras y botones grandes, en español.">
+<style>
+:root{--bg:#fbf0f6;--card:#fff;--ink:#3b1030;--line:#e6c3d8;--go:#a3206d;--gotext:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1b18;--card:#182925;--ink:#eef6f3;--line:#3b574f;--go:#5fd0b4;--gotext:#06211b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1b18;--card:#182925;--ink:#eef6f3;--line:#3b574f;--go:#5fd0b4;--gotext:#06211b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+h1{text-align:center;color:var(--go);font-family:Georgia,serif;font-size:34px!important}
+.menu{display:block;width:100%;min-height:130px;margin:16px 0;border-radius:28px;font-size:24px}
+.menu span{display:block;font-size:46px}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:28px;margin:8px 0}
+button,.big{font:inherit;font-weight:700;border:2px solid var(--go);border-radius:14px;min-height:60px;padding:10px 16px;background:var(--card);color:var(--ink);cursor:pointer}
+.big,.main{display:block;width:100%;text-align:center;background:var(--go);color:var(--gotext);margin:12px 0;font-size:22px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:18px 0}
+canvas{width:100%;height:auto;border-radius:10px;display:block}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input[type=text]{width:100%;font:inherit;font-size:24px;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.sizes{display:flex;flex-wrap:wrap;gap:8px}
+.sizes button{min-width:60px;border-color:var(--line)}
+.sizes button[aria-pressed=true]{background:var(--go);color:var(--gotext);border-color:var(--go)}
+section>button{width:100%;margin-top:12px}
+#msg{font-weight:700;text-align:center}
+.file{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus+label{outline:4px solid var(--ink)}
+body{font-family:Nunito,system-ui,sans-serif;background:linear-gradient(160deg,var(--bg),var(--card));min-height:100vh}
+h1{background:linear-gradient(135deg,#a3206d,#e0607e);color:#fff!important;border-radius:28px;padding:26px 12px;box-shadow:0 10px 24px #a3206d44}
+section{border-radius:26px;box-shadow:0 8px 22px #3b103018}
+button,.big{border-radius:999px;font-family:inherit}
+.menu{border-radius:28px;border-width:0;box-shadow:0 8px 22px #3b103024}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid button{padding:0;min-height:0;border:0;border-radius:14px;overflow:hidden;aspect-ratio:1}
+.grid img{width:100%;height:100%;object-fit:cover;display:block}
+#viewer{position:fixed;inset:0;z-index:5;width:100%;border:0;border-radius:0;background:#000e;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 16px}
+#viewer img{max-width:100%;max-height:80vh;display:block;margin:0 auto 12px}
+body{background:linear-gradient(160deg,#ffe3ef,#eee3ff 50%,#dff6ff);color:#3b1030}
+:root{--card:#fff!important;--ink:#3b1030!important;--bg:#fff7fb!important;--line:#e6c3d8!important;--go:#a3206d!important;--gotext:#fff!important;color-scheme:light!important}
+h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
+#types button,.menu{background:#ffd6e7;color:#3b1030}
+#types button:nth-child(2),.menu+.menu{background:#e5d8ff}
+#types button:nth-child(3){background:#cfeeff}
+#types button:nth-child(4){background:#d5f5df}
+#types button:nth-child(5){background:#fff0bd}
+#types button:nth-child(6){background:#ffe0cc}
+#types button[aria-pressed=true]{background:var(--go);color:#fff}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
+</head>
+<body>
+<button id="viewer" hidden><img alt="Foto ampliada">✖ Cerrar</button>
+<main>
+<h1>Fotos de mi tienda</h1>
+<nav id="home">
+<p>¿Qué quiere hacer?</p>
+<button class="menu" data-go="create"><span>📷</span>Preparar fotos nuevas</button>
+<button class="menu" data-go="saved"><span>📁</span>Ver mis álbumes</button>
+</nav>
+<button id="back" data-go="home" hidden>⬅ Volver al menú</button>
+<div id="create" hidden>
+<p>Primero escoja qué va a editar 🎀</p>
+<section>
+<label>1. ¿Qué está editando?</label>
+<div class="sizes" id="types"></div>
+<div id="rest" hidden>
+<label for="price">2. Precio</label>
+<input type="text" id="price" inputmode="numeric" placeholder="Ej: 8500">
+<label id="sizelabel">3. Tallas (toque las que hay)</label>
+<div class="sizes" id="sizes"></div>
+<label for="other" id="otherlabel"></label>
+<input type="text" id="other">
+</div>
+</section>
+<input class="file" type="file" id="files" accept="image/*" multiple>
+<label class="big" for="files" id="pickbtn" hidden>📷 4. Escoger fotos</label>
+<button id="crop" style="width:100%" aria-pressed="true">✂️ Recortar cuadrado: Sí</button>
+<div id="list"></div>
+<button class="main" id="all" hidden>💾 Guardar en el teléfono</button>
+<div id="newalbum" hidden>
+<h2>¿Dónde las guardo?</h2>
+<div id="pick" class="sizes"></div>
+<label for="aname">Nombre del álbum (ya viene listo)</label>
+<input type="text" id="aname" placeholder="Ej: Blusas talla S">
+<button class="main" id="keep">📁 Guardar en álbum</button>
+</div>
+<button data-go="saved" style="width:100%;margin-top:12px">🗂️ Ir a mis álbumes</button>
+</div>
+<p id="msg" role="status"></p>
+<div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
+</main>
+<script>
+const TYPES={
+  'Camisetas de mujer':['XS','S','M','L','XL','XXL','Única'],
+  'Camisetas de hombre':['XS','S','M','L','XL','XXL','Única'],
+  'Brasieres':['32','34','36','38','40'].flatMap(n=>['A','B','C','D'].map(c=>n+c)),
+  'Pantalones de mujer':[],
+  'Pantalones y pantalonetas de hombre':['28','30','32','34','36','38','40','42'],
+  'Zapatos':['35','36','37','38','39','40','41']
+};
+let SIZES=[],current='',lastName='';
+// Nombre del álbum según lo escogido
+function autoName(){
+  const list=SIZES.filter(s=>chosen.has(s)),other=$('other').value.trim();
+  if(other)list.push(other);
+  const t=list.join(', ');
+  const name=current+(t?(t.includes(',')?' Tallas ':' Talla ')+t:'');
+  if(name!==lastName)$('aname').value=lastName=name;
+}
+const items=[];
+const chosen=new Set();
+const $=id=>document.getElementById(id);
+const say=t=>$('msg').textContent=t;
+const dl=window.claude?claude.use('downloads'):Promise.resolve(null);
+function el(tag,text,parent){const e=document.createElement(tag);if(text)e.textContent=text;if(parent)parent.append(e);return e}
+
+function draw(it){
+  const c=it.canvas,x=c.getContext('2d'),w=c.width,h=c.height;
+  x.drawImage(it.img,0,0,w,h);
+  const price=$('price').value.trim();
+  const lines=[];
+  if(price)lines.push({t:/^\d[\d.,\s]*$/.test(price)?'₡'+price:price,s:.12});
+  const list=SIZES.filter(s=>chosen.has(s)),other=$('other').value.trim();
+  if(other)list.push(other);
+  if(list.length)lines.push({t:list.join()==='Única'?'Talla única':'Tallas: '+list.join(', '),s:.065});
+  if(!lines.length)return;
+  const u=Math.min(w,h),pad=u*.03;
+  const bh=lines.reduce((a,l)=>a+l.s*u*1.25,pad*2);
+  const font=l=>`800 ${l.s*u}px system-ui,sans-serif`;
+  const tw=Math.max(...lines.map(l=>{x.font=font(l);return x.measureText(l.t).width}));
+  const ry=bh*.62,r=ry*.5,rx=Math.min(tw*.6+pad,w/2-r-pad);
+  const [cx,cy]=emptySpot(it,rx+r,ry+r,w,h,pad),by=cy-bh/2;
+  x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,px=cx+rx*Math.cos(a),py=cy+ry*Math.sin(a);
+    x.moveTo(px+r,py);x.arc(px,py,r,0,Math.PI*2);
+  }
+  x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=u*.03;
+  x.fillStyle='rgba(255,255,255,.85)';x.fill();x.restore();
+  x.fillStyle='#000';x.textAlign='center';x.textBaseline='top';
+  let y=by+pad;
+  for(const l of lines){x.font=font(l);x.fillText(l.t,cx,y,rx*1.7);y+=l.s*u*1.25}
+}
+
+// Mapa pequeño: cuánto "hay" en cada punto (distinto al fondo o con bordes)
+function busyMap(img){
+  const W=80,H=Math.max(1,Math.round(80*img.height/img.width));
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data;
+  const edge=[[],[],[]];
+  for(let y=0;y<H;y++)for(let i=0;i<W;i++)
+    if(!i||!y||i==W-1||y==H-1)for(let k=0;k<3;k++)edge[k].push(d[(y*W+i)*4+k]);
+  const bg=edge.map(a=>a.sort((m,n)=>m-n)[a.length>>1]);
+  const diff=(p,q)=>Math.abs(d[p]-q[0])+Math.abs(d[p+1]-q[1])+Math.abs(d[p+2]-q[2]);
+  const v=[];
+  for(let y=0;y<H;y++)for(let i=0;i<W;i++){
+    const p=(y*W+i)*4,n=i<W-1?p+4:p,s=y<H-1?p+W*4:p;
+    v.push(diff(p,bg)+diff(p,d.slice(n,n+3))+diff(p,d.slice(s,s+3)));
+  }
+  return{v,W,H};
+}
+
+function emptySpot(it,hw,hh,w,h,pad){
+  const m=it.map||(it.map=busyMap(it.img));
+  const x0=Math.min(w/2,hw+pad),y0=Math.min(h/2,hh+pad);
+  let best=Infinity,spot=[w/2,h-y0];
+  for(let a=0;a<=8;a++)for(let b=0;b<=12;b++){
+    const cx=x0+(w-2*x0)*a/8,cy=y0+(h-2*y0)*b/12;
+    let sum=0,n=0;
+    for(let y=Math.max(0,Math.floor((cy-hh)/h*m.H));y<Math.min(m.H,(cy+hh)/h*m.H);y++)
+      for(let i=Math.max(0,Math.floor((cx-hw)/w*m.W));i<Math.min(m.W,(cx+hw)/w*m.W);i++){sum+=m.v[y*m.W+i];n++}
+    // en caso de empate, preferir abajo y al centro
+    const score=sum/(n||1)+(1-cy/h)*12+Math.abs(cx/w-.5)*8;
+    if(score<best){best=score;spot=[cx,cy]}
+  }
+  return spot;
+}
+
+// Recorte cuadrado alrededor de lo que se distingue del fondo
+function square(img){
+  const W=100,H=Math.max(1,Math.round(100*img.height/img.width));
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data;
+  const edge=[[],[],[]];
+  for(let y=0;y<H;y++)for(let i=0;i<W;i++)
+    if(!i||!y||i==W-1||y==H-1)for(let k=0;k<3;k++)edge[k].push(d[(y*W+i)*4+k]);
+  const bg=edge.map(a=>a.sort((m,n)=>m-n)[a.length>>1]);
+  const cols=Array(W).fill(0),rows=Array(H).fill(0);
+  for(let y=0;y<H;y++)for(let i=0;i<W;i++){
+    const p=(y*W+i)*4;
+    if(Math.abs(d[p]-bg[0])+Math.abs(d[p+1]-bg[1])+Math.abs(d[p+2]-bg[2])>60){cols[i]++;rows[y]++}
+  }
+  const range=(a,other,full)=>{
+    const f=a.map(n=>n>other*.03),s=f.indexOf(true);
+    return s<0?[0,full]:[s/a.length*full,(f.lastIndexOf(true)+1)/a.length*full];
+  };
+  const iw=img.width,ih=img.height;
+  const [l,r]=range(cols,H,iw),[t,b]=range(rows,W,ih);
+  const side=Math.min(Math.max(iw,ih),Math.max(r-l,b-t)*1.16);
+  // si el cuadrado no cabe en un lado, se rellena con el color del fondo
+  const start=(a,z,full)=>side>full?(full-side)/2:Math.max(0,Math.min(full-side,(a+z-side)/2));
+  const out=document.createElement('canvas');out.width=out.height=Math.round(Math.min(1600,side));
+  const o=out.getContext('2d'),k=out.width/side;
+  o.fillStyle=`rgb(${bg})`;o.fillRect(0,0,out.width,out.height);
+  o.drawImage(img,-start(l,r,iw)*k,-start(t,b,ih)*k,iw*k,ih*k);
+  return out;
+}
+
+let crop=true;
+function prepare(it){
+  it.img=crop?square(it.orig):it.orig;it.map=null;
+  const k=Math.min(1,1600/Math.max(it.img.width,it.img.height));
+  it.canvas.width=it.img.width*k;it.canvas.height=it.img.height*k;
+  draw(it);
+}
+
+const blobOf=it=>new Promise((ok,no)=>it.canvas.toBlob(b=>b?ok(b):no(),'image/jpeg',.92));
+
+async function save(filename,data){
+  const d=await dl;
+  if(!d){
+    if(window.claude){say('Aquí no se puede guardar. Abra la app en el navegador.');return false}
+    const a=el('a','',document.body);a.href=URL.createObjectURL(data);a.download=filename;a.click();a.remove();
+    await new Promise(r=>setTimeout(r,400));return true;
+  }
+  for(let t=0;t<5;t++){
+    try{await d.save({filename,data});say('✅ Listo, guardado.');return true}
+    catch(e){
+      if(e&&e.code==='rate_limited'&&t<4){say('Espere un momentito…');await new Promise(r=>setTimeout(r,3000));continue}
+      say(e&&e.code==='declined'?'No se guardó. Toque el botón otra vez.':'No se pudo guardar. Intente otra vez en un momento.');return false
+    }
+  }
+}
+
+function render(){
+  const list=$('list');list.textContent='';
+  items.forEach((it,i)=>{
+    const s=el('section','',list);
+    el('h2',`Foto ${i+1} de ${items.length}`,s);
+    s.append(it.canvas);
+    el('button','Guardar esta foto',s).onclick=async()=>{
+      try{await save(`producto-${i+1}.jpg`,await blobOf(it))}catch{say('No se pudo preparar la foto.')}
+    };
+  });
+  $('all').hidden=!items.length;
+  $('newalbum').hidden=!items.length;
+}
+
+const redraw=()=>{items.forEach(draw);autoName()};
+$('crop').onclick=()=>{
+  crop=!crop;
+  $('crop').textContent='✂️ Recortar cuadrado: '+(crop?'Sí':'No');
+  $('crop').setAttribute('aria-pressed',crop);
+  items.forEach(prepare);
+};
+$('price').oninput=redraw;
+function showSizes(type){
+  SIZES=TYPES[type];current=type;chosen.clear();$('other').value='';$('sizes').textContent='';
+  $('rest').hidden=$('pickbtn').hidden=false;
+  const write=!SIZES.length;
+  $('sizelabel').hidden=write;
+  $('otherlabel').textContent=write?'3. Escriba las tallas':'Otra talla (si no está arriba)';
+  $('other').placeholder=write?'Ej: 7, 9, 11':'';
+  for(const b of $('types').children)b.setAttribute('aria-pressed',b.textContent===type);
+  SIZES.forEach(z=>{
+    const b=el('button',z,$('sizes'));b.setAttribute('aria-pressed',false);
+    b.onclick=()=>{chosen.has(z)?chosen.delete(z):chosen.add(z);b.setAttribute('aria-pressed',chosen.has(z));redraw()};
+  });
+  redraw();
+}
+Object.keys(TYPES).forEach(t=>el('button',t,$('types')).onclick=()=>showSizes(t));
+$('other').oninput=redraw;
+
+$('files').onchange=async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  say('Abriendo fotos…');
+  items.length=0;let bad=0;
+  for(const f of files){
+    const img=new Image(),url=URL.createObjectURL(f);img.src=url;
+    try{await img.decode()}catch{bad++;continue}
+    const it={orig:img,canvas:document.createElement('canvas')};
+    prepare(it);items.push(it);URL.revokeObjectURL(url);
+  }
+  render();say(bad?`${bad} foto(s) no se pudieron abrir.`:'');
+};
+
+// Primero intenta el menú del teléfono (todas de una vez); si no, descarga
+async function saveMany(blobs,name){
+  const files=blobs.map((b,i)=>new File([b],`${name}-${i+1}.jpg`,{type:'image/jpeg'}));
+  try{
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files})){
+      await navigator.share({files});say('');return;
+    }
+  }catch(e){if(e.name==='AbortError')return}
+  for(const f of files)if(!await save(f.name,f))return;
+  say('✅ Fotos guardadas.');
+}
+$('all').onclick=async()=>{
+  $('all').disabled=true;
+  try{await saveMany(await Promise.all(items.map(blobOf)),'producto')}
+  catch{say('No se pudo preparar la foto. Intente otra vez.')}
+  $('all').disabled=false;
+};
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
+  for(const id of ['home','create','saved'])$(id).hidden=id!==b.dataset.go;
+  $('back').hidden=b.dataset.go==='home';say('');scrollTo(0,0);
+});
+// Álbumes: quedan guardados en este navegador
+const db=new Promise((ok,no)=>{
+  const q=indexedDB.open('tienda',1);
+  q.onupgradeneeded=()=>q.result.createObjectStore('albums',{keyPath:'name'});
+  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);
+});
+async function store(mode,fn){
+  const t=(await db).transaction('albums',mode),q=fn(t.objectStore('albums'));
+  return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)});
+}
+async function share(a){
+  const files=a.photos.map((b,i)=>new File([b],`foto-${i+1}.jpg`,{type:'image/jpeg'}));
+  try{
+    if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});say('');return}
+  }catch(e){if(e.name==='AbortError')return}
+  say('Desde aquí no se puede abrir WhatsApp. Guardando las fotos para adjuntarlas…');
+  for(let i=0;i<a.photos.length;i++)if(!await save(`${a.name}-${i+1}.jpg`,a.photos[i]))return;
+  say('✅ Fotos guardadas. Abra WhatsApp, toque adjuntar y escójalas.');
+  // (WhatsApp no recibe fotos por enlace)
+}
+const urls=[];
+$('viewer').onclick=()=>$('viewer').hidden=true;
+async function showAlbums(){
+  try{
+    const all=await store('readonly',s=>s.getAll()),box=$('albums');
+    box.textContent='';$('pick').textContent='';
+    urls.splice(0).forEach(u=>URL.revokeObjectURL(u));
+    all.forEach(a=>el('button','📁 '+a.name,$('pick')).onclick=()=>{$('aname').value=a.name;$('keep').click()});
+    if(!all.length)el('p','Todavía no hay álbumes.',box);
+    all.forEach(a=>{
+      const s=el('section','',box);
+      el('h3',`${a.name} (${a.photos.length} fotos)`,s);
+      const g=el('div','',s);g.className='grid';
+      a.photos.forEach((blob,i)=>{
+        const url=URL.createObjectURL(blob);urls.push(url);
+        const b=el('button','',g),img=el('img','',b);img.src=url;img.alt=`Foto ${i+1} de ${a.name}`;
+        b.onclick=()=>{$('viewer').querySelector('img').src=url;$('viewer').hidden=false};
+      });
+      el('button','🟢 Compartir por WhatsApp',s).onclick=()=>share(a);
+      const del=el('button','Borrar álbum',s);
+      del.onclick=async()=>{
+        if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Toque otra vez para borrar';return}
+        await store('readwrite',s=>s.delete(a.name));showAlbums();
+      };
+    });
+  }catch{$('albums').textContent='Este navegador no permite guardar álbumes.'}
+}
+$('keep').onclick=async()=>{
+  const name=$('aname').value.trim();
+  if(!name){say('Escriba primero el nombre del álbum.');return}
+  $('keep').disabled=true;
+  try{
+    const old=await store('readonly',s=>s.get(name));
+    const photos=old?old.photos:[];
+    for(const it of items)photos.push(await blobOf(it));
+    await store('readwrite',s=>s.put({name,photos}));
+    say(`✅ Álbum "${name}" guardado. Véalo en el menú.`);showAlbums();
+  }catch{say('No se pudo guardar el álbum.')}
+  $('keep').disabled=false;
+};
+showAlbums();
+</script>
+</html>
