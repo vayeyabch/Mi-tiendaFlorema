@@ -100,7 +100,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
-<p style="text-align:center;opacity:.6;font-size:16px">Versión 13</p>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 14</p>
 </main>
 <script>
 const TYPES={
@@ -385,7 +385,7 @@ async function showAlbums(){
         await store('readwrite',s=>s.delete(a.name));showAlbums();
       };
     });
-  }catch{$('albums').textContent='Este navegador no permite guardar álbumes.'}
+  }catch(e){$('albums').textContent='Este navegador no permite guardar álbumes ('+((e&&(e.name||e.message))||'sin detalle')+').'}
 }
 $('keep').onclick=async()=>{
   const name=$('aname').value.trim();
