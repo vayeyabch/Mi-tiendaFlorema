@@ -100,7 +100,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
-<p style="text-align:center;opacity:.6;font-size:16px">Versión 12</p>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 13</p>
 </main>
 <script>
 const TYPES={
@@ -350,30 +350,14 @@ async function store(mode,fn){
   const t=(await db).transaction('albums',mode),q=fn(t.objectStore('albums'));
   return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)});
 }
-async function share(a,btn){
-  const size=+btn.dataset.size||Math.min(a.photos.length,10),from=+btn.dataset.from||0;
+async function share(a,from,size){
   const files=a.photos.slice(from,from+size).map((b,i)=>new File([b],`foto-${from+i+1}.jpg`,{type:'image/jpeg'}));
-  try{await navigator.share({files})}
+  try{await navigator.share({files});say('')}
   catch(e){
     if(e.name==='AbortError')return;
-    if(size>5){
-      btn.dataset.size=size>10?10:5;
-      say(`Eran muchas fotos juntas. Toque otra vez y se comparten de ${btn.dataset.size} en ${btn.dataset.size}.`);return;
-    }
-    say('No se pudo abrir el menú de compartir. Intente otra vez.');return;
-  }
-  say('');
-  if(from+size<a.photos.length){
-    btn.dataset.from=from+size;
-    btn.textContent=`🟢 Compartir las que faltan (desde la ${from+size+1})`;
-    say('Toque otra vez el botón verde para compartir las que faltan.');
-  }else{
-    delete btn.dataset.from;delete btn.dataset.size;
-    btn.textContent='🟢 Compartir por WhatsApp';
+    say('No se pudo abrir el men\u00fa de compartir. Intente otra vez.');
   }
 }
-const urls=[];
-$('viewer').onclick=()=>$('viewer').hidden=true;
 async function showAlbums(){
   try{
     const all=await store('readonly',s=>s.getAll()),box=$('albums');
@@ -390,7 +374,11 @@ async function showAlbums(){
         const b=el('button','',g),img=el('img','',b);img.src=url;img.alt=`Foto ${i+1} de ${a.name}`;
         b.onclick=()=>{$('viewer').querySelector('img').src=url;$('viewer').hidden=false};
       });
-      const sb=el('button','🟢 Compartir por WhatsApp',s);sb.onclick=()=>share(a,sb);
+      const n=a.photos.length;
+      for(let f=0;f<n;f+=10){
+        const to=Math.min(f+10,n);
+        el('button',n>10?`🟢 Compartir fotos ${f+1} a ${to}`:'🟢 Compartir por WhatsApp',s).onclick=()=>share(a,f,10);
+      }
       const del=el('button','Borrar álbum',s);
       del.onclick=async()=>{
         if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Toque otra vez para borrar';return}
