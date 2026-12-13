@@ -86,6 +86,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 <input class="file" type="file" id="files" accept="image/*" multiple>
 <label class="big" for="files" id="pickbtn" hidden>📷 4. Escoger fotos</label>
 <button id="crop" style="width:100%" aria-pressed="true">✂️ Recortar cuadrado: Sí</button>
+<button id="clear" style="width:100%" hidden>🗑️ Quitar todas las fotos</button>
 <div id="list"></div>
 <button class="main" id="all" hidden>💾 Guardar en el teléfono</button>
 <div id="newalbum" hidden>
@@ -99,6 +100,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 12</p>
 </main>
 <script>
 const TYPES={
@@ -213,7 +215,7 @@ function square(img){
   const side=Math.min(Math.max(iw,ih),Math.max(r-l,b-t)*1.16);
   // si el cuadrado no cabe en un lado, se rellena con el color del fondo
   const start=(a,z,full)=>side>full?(full-side)/2:Math.max(0,Math.min(full-side,(a+z-side)/2));
-  const out=document.createElement('canvas');out.width=out.height=Math.round(Math.min(1600,side));
+  const out=document.createElement('canvas');out.width=out.height=Math.round(Math.min(1280,side));
   const o=out.getContext('2d'),k=out.width/side;
   o.fillStyle=`rgb(${bg})`;o.fillRect(0,0,out.width,out.height);
   o.drawImage(img,-start(l,r,iw)*k,-start(t,b,ih)*k,iw*k,ih*k);
@@ -223,7 +225,7 @@ function square(img){
 let crop=true;
 function prepare(it){
   it.img=crop?square(it.orig):it.orig;it.map=null;
-  const k=Math.min(1,1600/Math.max(it.img.width,it.img.height));
+  const k=Math.min(1,1280/Math.max(it.img.width,it.img.height));
   it.canvas.width=it.img.width*k;it.canvas.height=it.img.height*k;
   draw(it);
 }
@@ -258,9 +260,11 @@ function render(){
   });
   $('all').hidden=!items.length;
   $('newalbum').hidden=!items.length;
+  $('clear').hidden=!items.length;
 }
 
 const redraw=()=>{items.forEach(draw);autoName()};
+$('clear').onclick=()=>{items.length=0;render();say('')};
 $('crop').onclick=()=>{
   crop=!crop;
   $('crop').textContent='✂️ Recortar cuadrado: '+(crop?'Sí':'No');
@@ -289,17 +293,35 @@ Object.keys(TYPES).forEach(t=>el('button',t,$('types')).onclick=()=>showSizes(t)
 $('other').oninput=redraw;
 $('custom').oninput=()=>{current=$('custom').value.trim();autoName()};
 
+// Abre la foto y la reduce de una vez, para no llenar la memoria del teléfono
+async function load(f){
+  let src,w,h;
+  try{src=await createImageBitmap(f);w=src.width;h=src.height}
+  catch{
+    const im=new Image();im.src=URL.createObjectURL(f);await im.decode();
+    src=im;w=im.naturalWidth;h=im.naturalHeight;
+  }
+  const k=Math.min(1,1280/Math.max(w,h));
+  const c=document.createElement('canvas');
+  c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  if(src.close)src.close();
+  if(src.src)URL.revokeObjectURL(src.src);
+  return c;
+}
 $('files').onchange=async e=>{
   const files=[...e.target.files];if(!files.length)return;
-  say('Abriendo fotos…');
-  items.length=0;let bad=0;
+  e.target.value='';
+  say(`Abriendo ${files.length} fotos…`);
+  let bad=0,err='';
   for(const f of files){
-    const img=new Image(),url=URL.createObjectURL(f);img.src=url;
-    try{await img.decode()}catch{bad++;continue}
-    const it={orig:img,canvas:document.createElement('canvas')};
-    prepare(it);items.push(it);URL.revokeObjectURL(url);
+    try{
+      const it={orig:await load(f),canvas:document.createElement('canvas')};
+      prepare(it);items.push(it);
+    }catch(e){bad++;err=(e&&(e.message||e.name))||'error'}
   }
-  render();say(bad?`${bad} foto(s) no se pudieron abrir.`:'');
+  render();
+  say(`✅ Van ${items.length} fotos.`+(bad?` ${bad} no se pudieron abrir (${err}).`:' Puede agregar más.'));
 };
 
 // Descarga las fotos directamente, una tras otra
@@ -328,15 +350,27 @@ async function store(mode,fn){
   const t=(await db).transaction('albums',mode),q=fn(t.objectStore('albums'));
   return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)});
 }
-async function share(a){
-  const files=a.photos.map((b,i)=>new File([b],`foto-${i+1}.jpg`,{type:'image/jpeg'}));
-  try{
-    if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});say('');return}
-  }catch(e){if(e.name==='AbortError')return}
-  say('Desde aquí no se puede abrir WhatsApp. Guardando las fotos para adjuntarlas…');
-  for(let i=0;i<a.photos.length;i++)if(!await save(`${a.name}-${i+1}.jpg`,a.photos[i]))return;
-  say('✅ Fotos guardadas. Abra WhatsApp, toque adjuntar y escójalas.');
-  // (WhatsApp no recibe fotos por enlace)
+async function share(a,btn){
+  const size=+btn.dataset.size||Math.min(a.photos.length,10),from=+btn.dataset.from||0;
+  const files=a.photos.slice(from,from+size).map((b,i)=>new File([b],`foto-${from+i+1}.jpg`,{type:'image/jpeg'}));
+  try{await navigator.share({files})}
+  catch(e){
+    if(e.name==='AbortError')return;
+    if(size>5){
+      btn.dataset.size=size>10?10:5;
+      say(`Eran muchas fotos juntas. Toque otra vez y se comparten de ${btn.dataset.size} en ${btn.dataset.size}.`);return;
+    }
+    say('No se pudo abrir el menú de compartir. Intente otra vez.');return;
+  }
+  say('');
+  if(from+size<a.photos.length){
+    btn.dataset.from=from+size;
+    btn.textContent=`🟢 Compartir las que faltan (desde la ${from+size+1})`;
+    say('Toque otra vez el botón verde para compartir las que faltan.');
+  }else{
+    delete btn.dataset.from;delete btn.dataset.size;
+    btn.textContent='🟢 Compartir por WhatsApp';
+  }
 }
 const urls=[];
 $('viewer').onclick=()=>$('viewer').hidden=true;
@@ -356,7 +390,7 @@ async function showAlbums(){
         const b=el('button','',g),img=el('img','',b);img.src=url;img.alt=`Foto ${i+1} de ${a.name}`;
         b.onclick=()=>{$('viewer').querySelector('img').src=url;$('viewer').hidden=false};
       });
-      el('button','🟢 Compartir por WhatsApp',s).onclick=()=>share(a);
+      const sb=el('button','🟢 Compartir por WhatsApp',s);sb.onclick=()=>share(a,sb);
       const del=el('button','Borrar álbum',s);
       del.onclick=async()=>{
         if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Toque otra vez para borrar';return}
@@ -374,7 +408,7 @@ $('keep').onclick=async()=>{
     const photos=old?old.photos:[];
     for(const it of items)photos.push(await blobOf(it));
     await store('readwrite',s=>s.put({name,photos}));
-    say(`✅ Álbum "${name}" guardado. Véalo en el menú.`);showAlbums();
+    say(`✅ Álbum "${name}" guardado. Véalo en el menú.`);showAlbums();items.length=0;render();
   }catch{say('No se pudo guardar el álbum.')}
   $('keep').disabled=false;
 };
