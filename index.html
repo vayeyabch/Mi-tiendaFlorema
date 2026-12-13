@@ -100,7 +100,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
-<p style="text-align:center;opacity:.6;font-size:16px">Versión 14</p>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 15</p>
 </main>
 <script>
 const TYPES={
@@ -358,6 +358,8 @@ async function share(a,from,size){
     say('No se pudo abrir el men\u00fa de compartir. Intente otra vez.');
   }
 }
+const urls=[];
+$('viewer').onclick=()=>$('viewer').hidden=true;
 async function showAlbums(){
   try{
     const all=await store('readonly',s=>s.getAll()),box=$('albums');
