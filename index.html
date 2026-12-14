@@ -100,7 +100,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
-<p style="text-align:center;opacity:.6;font-size:16px">Versión 15</p>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 16</p>
 </main>
 <script>
 const TYPES={
@@ -131,6 +131,7 @@ function el(tag,text,parent){const e=document.createElement(tag);if(text)e.textC
 function draw(it){
   const c=it.canvas,x=c.getContext('2d'),w=c.width,h=c.height;
   x.drawImage(it.img,0,0,w,h);
+  it.box=null;
   const price=$('price').value.trim();
   const lines=[];
   if(price)lines.push({t:/^\d[\d.,\s]*$/.test(price)?'₡'+price:price,s:.07});
@@ -142,18 +143,33 @@ function draw(it){
   const bh=lines.reduce((a,l)=>a+l.s*u*1.25,pad*2);
   const font=l=>`800 ${l.s*u}px system-ui,sans-serif`;
   const tw=Math.max(...lines.map(l=>{x.font=font(l);return x.measureText(l.t).width}));
-  const ry=bh*.62,r=ry*.5,rx=Math.min(tw*.6+pad,w/2-r-pad);
-  const [cx,cy]=emptySpot(it,rx+r,ry+r,w,h,pad),by=cy-bh/2;
+  const ry=bh*.62,rx=Math.min(tw*.72+pad,w*.46);
+  let cx,cy;
+  if(it.pos){cx=it.pos.x*w;cy=it.pos.y*h}else[cx,cy]=emptySpot(it,rx,ry,w,h,pad);
+  cx=Math.max(rx,Math.min(w-rx,cx));cy=Math.max(ry,Math.min(h-ry,cy));
+  it.box={cx,cy,rx,ry};
   x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6,px=cx+rx*Math.cos(a),py=cy+ry*Math.sin(a);
-    x.moveTo(px+r,py);x.arc(px,py,r,0,Math.PI*2);
-  }
   x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=u*.03;
   x.fillStyle='rgba(255,255,255,.85)';x.fill();x.restore();
   x.fillStyle='#000';x.textAlign='center';x.textBaseline='top';
-  let y=by+pad;
-  for(const l of lines){x.font=font(l);x.fillText(l.t,cx,y,rx*1.7);y+=l.s*u*1.25}
+  let y=cy-bh/2+pad;
+  for(const l of lines){x.font=font(l);x.fillText(l.t,cx,y,rx*1.35);y+=l.s*u*1.25}
+}
+
+// Arrastrar la etiqueta con el dedo (solo se mueve si se toca encima de ella)
+function bind(it){
+  const c=it.canvas;
+  const pt=e=>{const r=c.getBoundingClientRect(),t=e.touches?e.touches[0]:e;return[(t.clientX-r.left)*c.width/r.width,(t.clientY-r.top)*c.height/r.height]};
+  const hit=(px,py)=>it.box&&((px-it.box.cx)/(it.box.rx*1.25))**2+((py-it.box.cy)/(it.box.ry*1.6))**2<=1;
+  let off=null;
+  const start=e=>{const[px,py]=pt(e);if(hit(px,py)){off=[px-it.box.cx,py-it.box.cy];e.preventDefault()}};
+  const move=e=>{if(!off)return;e.preventDefault();const[px,py]=pt(e);it.pos={x:(px-off[0])/c.width,y:(py-off[1])/c.height};draw(it)};
+  const end=()=>{off=null};
+  c.addEventListener('touchstart',start,{passive:false});
+  c.addEventListener('touchmove',move,{passive:false});
+  c.addEventListener('touchend',end);c.addEventListener('touchcancel',end);
+  c.addEventListener('mousedown',start);
+  addEventListener('mousemove',move);addEventListener('mouseup',end);
 }
 
 // Mapa pequeño: cuánto "hay" en cada punto (distinto al fondo o con bordes)
@@ -253,6 +269,8 @@ function render(){
   items.forEach((it,i)=>{
     const s=el('section','',list);
     el('h2',`Foto ${i+1} de ${items.length}`,s);
+    if(!it.bound){bind(it);it.bound=true}
+    it.canvas.style.touchAction='auto';
     s.append(it.canvas);
     el('button','Guardar esta foto',s).onclick=async()=>{
       try{await save(`producto-${i+1}.jpg`,await blobOf(it))}catch{say('No se pudo preparar la foto.')}
