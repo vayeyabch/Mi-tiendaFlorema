@@ -100,7 +100,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
-<p style="text-align:center;opacity:.6;font-size:16px">Versión 16</p>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 19</p>
 </main>
 <script>
 const TYPES={
@@ -134,26 +134,26 @@ function draw(it){
   it.box=null;
   const price=$('price').value.trim();
   const lines=[];
-  if(price)lines.push({t:/^\d[\d.,\s]*$/.test(price)?'₡'+price:price,s:.07});
+  if(price)lines.push({t:/^\d[\d.,\s]*$/.test(price)?'₡'+price:price,s:.05});
   const list=SIZES.filter(s=>chosen.has(s)),other=$('other').value.trim();
   if(other)list.push(other);
-  if(list.length)lines.push({t:list.join()==='Única'?'Talla única':'Tallas: '+list.join(', '),s:.042});
+  if(list.length)lines.push({t:list.join()==='Única'?'Talla única':'Tallas: '+list.join(', '),s:.03});
   if(!lines.length)return;
   const u=Math.min(w,h),pad=u*.03;
   const bh=lines.reduce((a,l)=>a+l.s*u*1.25,pad*2);
   const font=l=>`800 ${l.s*u}px system-ui,sans-serif`;
   const tw=Math.max(...lines.map(l=>{x.font=font(l);return x.measureText(l.t).width}));
-  const ry=bh*.62,rx=Math.min(tw*.72+pad,w*.46);
+  const th=bh-pad*2,ry=th/2+pad*.45,rx=Math.min(tw/2+pad*4.5,w*.47);
   let cx,cy;
   if(it.pos){cx=it.pos.x*w;cy=it.pos.y*h}else[cx,cy]=emptySpot(it,rx,ry,w,h,pad);
   cx=Math.max(rx,Math.min(w-rx,cx));cy=Math.max(ry,Math.min(h-ry,cy));
   it.box={cx,cy,rx,ry};
-  x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+  x.beginPath();x.roundRect(cx-rx,cy-ry,rx*2,ry*2,ry*.55);
   x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=u*.03;
   x.fillStyle='rgba(255,255,255,.85)';x.fill();x.restore();
   x.fillStyle='#000';x.textAlign='center';x.textBaseline='top';
-  let y=cy-bh/2+pad;
-  for(const l of lines){x.font=font(l);x.fillText(l.t,cx,y,rx*1.35);y+=l.s*u*1.25}
+  let y=cy-th/2;
+  for(const l of lines){x.font=font(l);x.fillText(l.t,cx,y,rx*2-pad*6);y+=l.s*u*1.25}
 }
 
 // Arrastrar la etiqueta con el dedo (solo se mueve si se toca encima de ella)
