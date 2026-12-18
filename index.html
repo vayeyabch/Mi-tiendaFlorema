@@ -38,7 +38,12 @@ section{border-radius:26px;box-shadow:0 8px 22px #3b103018}
 button,.big{border-radius:999px;font-family:inherit}
 .menu{border-radius:28px;border-width:0;box-shadow:0 8px 22px #3b103024}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.grid button{padding:0;min-height:0;border:0;border-radius:14px;overflow:hidden;aspect-ratio:1}
+.cell{position:relative;aspect-ratio:1}
+.cell>button:first-child{padding:0;min-height:0;border:0;border-radius:14px;overflow:hidden;width:100%;height:100%}
+.zoom{position:absolute;left:4px;bottom:4px;min-height:0!important;width:36px;height:36px;padding:0!important;border-radius:50%!important;border:0!important;background:#fffd!important;font-size:16px}
+.tick{position:absolute;right:6px;top:6px;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--go);color:transparent;display:grid;place-items:center;font-weight:800;pointer-events:none}
+.cell.on .tick{background:var(--go);color:#fff}
+.cell.on img{outline:4px solid var(--go);outline-offset:-4px}
 .grid img{width:100%;height:100%;object-fit:cover;display:block}
 #viewer{position:fixed;inset:0;z-index:5;width:100%;border:0;border-radius:0;background:#000e;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 16px}
 #viewer img{max-width:100%;max-height:80vh;display:block;margin:0 auto 12px}
@@ -100,7 +105,7 @@ h1{background:linear-gradient(120deg,#d6337f,#8b5cf6,#2f8fd8)}
 </div>
 <p id="msg" role="status"></p>
 <div id="saved" hidden><h2>Mis álbumes</h2><div id="albums"></div></div>
-<p style="text-align:center;opacity:.6;font-size:16px">Versión 19</p>
+<p style="text-align:center;opacity:.6;font-size:16px">Versión 20</p>
 </main>
 <script>
 const TYPES={
@@ -368,8 +373,8 @@ async function store(mode,fn){
   const t=(await db).transaction('albums',mode),q=fn(t.objectStore('albums'));
   return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)});
 }
-async function share(a,from,size){
-  const files=a.photos.slice(from,from+size).map((b,i)=>new File([b],`foto-${from+i+1}.jpg`,{type:'image/jpeg'}));
+async function share(a,idx){
+  const files=idx.map(i=>new File([a.photos[i]],`foto-${i+1}.jpg`,{type:'image/jpeg'}));
   try{await navigator.share({files});say('')}
   catch(e){
     if(e.name==='AbortError')return;
@@ -389,16 +394,27 @@ async function showAlbums(){
       const s=el('section','',box);
       el('h3',`${a.name} (${a.photos.length} fotos)`,s);
       const g=el('div','',s);g.className='grid';
+      const sel=new Set(),bar=el('div','',s);
       a.photos.forEach((blob,i)=>{
         const url=URL.createObjectURL(blob);urls.push(url);
-        const b=el('button','',g),img=el('img','',b);img.src=url;img.alt=`Foto ${i+1} de ${a.name}`;
-        b.onclick=()=>{$('viewer').querySelector('img').src=url;$('viewer').hidden=false};
+        const cell=el('div','',g);cell.className='cell';
+        const b=el('button','',cell),img=el('img','',b);img.src=url;img.alt=`Foto ${i+1} de ${a.name}`;
+        el('span','\u2713',cell).className='tick';
+        b.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);cell.classList.toggle('on',sel.has(i));renderShare()};
+        const z=el('button','\ud83d\udd0d',cell);z.className='zoom';
+        z.onclick=()=>{$('viewer').querySelector('img').src=url;$('viewer').hidden=false};
       });
-      const n=a.photos.length;
-      for(let f=0;f<n;f+=10){
-        const to=Math.min(f+10,n);
-        el('button',n>10?`🟢 Compartir fotos ${f+1} a ${to}`:'🟢 Compartir por WhatsApp',s).onclick=()=>share(a,f,10);
-      }
+      const renderShare=()=>{
+        bar.textContent='';
+        const idx=sel.size?[...sel].sort((p,q)=>p-q):a.photos.map((_,i)=>i),n=idx.length;
+        for(let f=0;f<n;f+=10){
+          const part=idx.slice(f,f+10),end=f+part.length;
+          const label=sel.size?(n>10?`\ud83d\udfe2 Compartir marcadas ${f+1} a ${end}`:`\ud83d\udfe2 Compartir las ${n} marcadas`)
+                              :(n>10?`\ud83d\udfe2 Compartir fotos ${f+1} a ${end}`:'\ud83d\udfe2 Compartir por WhatsApp');
+          el('button',label,bar).onclick=()=>share(a,part);
+        }
+      };
+      renderShare();
       const del=el('button','Borrar álbum',s);
       del.onclick=async()=>{
         if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Toque otra vez para borrar';return}
